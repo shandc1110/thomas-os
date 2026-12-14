@@ -44,4 +44,5 @@ export const ARRIVAL_MONTH_OPTIONS = [
   { value: "2026-10", label: "October 2026" },
   { value: "2026-11", label: "November 2026" },
   { value: "2026-12", label: "December 2026" },
+  { value: "2027-01", label: "January 2027" },
 ] as const;

@@ -4,13 +4,17 @@ import { getSellableStock } from "@/lib/presell";
 import { mapProduct } from "@/lib/products/map-product";
 import { extractProductIdFromSlug } from "@/lib/products/slug";
 import type { Product } from "@/lib/types";
+import {
+  customerCatalogBrandOrFilter,
+  isCustomerStorefrontProductBrand,
+} from "@/lib/brands/customer-catalog";
 import { isStorefrontEligible } from "./eligibility";
 import { toStorefrontProduct } from "./map";
 import type { StorefrontProduct } from "./types";
 
 const PAGE_SIZE = 1000;
 
-/** Paginate assortment-active rows for the current tenant. */
+/** Paginate assortment-active customer-catalog rows for the current tenant. */
 async function fetchAssortmentActiveRows(): Promise<Record<string, unknown>[]> {
   const tenant = getActiveTenant();
   const supabase = getSupabaseAdmin();
@@ -23,6 +27,7 @@ async function fetchAssortmentActiveRows(): Promise<Record<string, unknown>[]> {
       .select("*")
       .eq("assortment_status", "active")
       .eq("organization_id", tenant.organizationId)
+      .or(customerCatalogBrandOrFilter())
       .order("created_at", { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
 
@@ -41,6 +46,7 @@ function toEligibleStorefrontProducts(rows: Record<string, unknown>[]): Storefro
   return rows
     .map(mapProduct)
     .filter(isStorefrontEligible)
+    .filter((product) => isCustomerStorefrontProductBrand(product.brand))
     .map((p) => toStorefrontProduct(p))
     .sort((a, b) => {
       const aOut = a.sellableStock <= 0 ? 1 : 0;
@@ -49,7 +55,7 @@ function toEligibleStorefrontProducts(rows: Record<string, unknown>[]): Storefro
     });
 }
 
-/** All storefront-eligible products for the active tenant. */
+/** Storefront-eligible customer-catalog products for the active tenant. */
 export async function getStorefrontProducts(): Promise<StorefrontProduct[]> {
   return toEligibleStorefrontProducts(await fetchAssortmentActiveRows());
 }
@@ -72,6 +78,7 @@ export async function getStorefrontProduct(
 
   const product = mapProduct(data as Record<string, unknown>);
   if (!isStorefrontEligible(product)) return null;
+  if (!isCustomerStorefrontProductBrand(product.brand)) return null;
   return toStorefrontProduct(product);
 }
 
@@ -85,7 +92,7 @@ export async function getStorefrontProductBySlug(
 }
 
 /**
- * Lightweight search foundation over the eligible catalogue.
+ * Lightweight search over the customer catalogue (Mideer only).
  * Filters in memory for name / brand / sku / category — not a search engine.
  */
 export async function searchStorefrontProducts(query: string): Promise<StorefrontProduct[]> {
@@ -105,6 +112,7 @@ export async function searchStorefrontProducts(query: string): Promise<Storefron
 /** Map Product → StorefrontProduct when the row is already loaded. */
 export function projectStorefrontProduct(product: Product): StorefrontProduct | null {
   if (!isStorefrontEligible(product)) return null;
+  if (!isCustomerStorefrontProductBrand(product.brand)) return null;
   return toStorefrontProduct(product);
 }
 

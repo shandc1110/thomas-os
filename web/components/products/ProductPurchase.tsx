@@ -19,8 +19,7 @@ type ProductPurchaseProps = {
 /**
  * PDP purchase controls.
  *
- * Display + basket use Shopify-channel GBP. Server re-resolves shopify_price
- * on POST /api/orders — the cart never settles community CNY for UK lines.
+ * Display + basket use the community/source price. GBP amounts are not shown.
  */
 export function ProductPurchase({ product, variants = [] }: ProductPurchaseProps) {
   const sellableVariants = variants.length > 0 ? variants : [product];
@@ -41,9 +40,14 @@ export function ProductPurchase({ product, variants = [] }: ProductPurchaseProps
   const maxSelectable = Math.max(remaining, 1);
   const clampedSelected = Math.min(quantity, maxSelectable);
 
-  const shopifyCommercial = resolveChannelCommercial(selected, "shopify");
-  const ukPriceReady = shopifyCommercial.priceStatus === "configured";
-  const canAdd = !soldOut && remaining > 0 && ukPriceReady;
+  const community = resolveChannelCommercial(selected, "community");
+  const publicPrice =
+    community.priceStatus === "configured" &&
+    community.channelCurrency?.toUpperCase() !== "GBP"
+      ? community.channelPrice
+      : null;
+  const priceReady = publicPrice != null && publicPrice > 0;
+  const canAdd = !soldOut && remaining > 0 && priceReady;
   const showVariantPicker = sellableVariants.length > 1;
 
   function decrement() {
@@ -56,7 +60,7 @@ export function ProductPurchase({ product, variants = [] }: ProductPurchaseProps
 
   function handleAdd() {
     if (!canAdd) return;
-    addItem(selected, clampedSelected, "shopify");
+    addItem(selected, clampedSelected, "community");
     setQuantity(1);
   }
 
@@ -73,16 +77,13 @@ export function ProductPurchase({ product, variants = [] }: ProductPurchaseProps
         />
       ) : null}
 
-      {ukPriceReady ? (
+      {priceReady ? (
         <p className="font-serif text-2xl text-charcoal">
-          {formatPrice(shopifyCommercial.channelPrice!, shopifyCommercial.channelCurrency!)}
+          {formatPrice(publicPrice, community.channelCurrency ?? "CNY")}
         </p>
       ) : (
         <div className="space-y-1">
           <p className="font-serif text-xl text-charcoal">Price unavailable</p>
-          <p className="text-xs text-muted">
-            A UK Shopify price has not been set for this product yet.
-          </p>
         </div>
       )}
 
@@ -94,7 +95,7 @@ export function ProductPurchase({ product, variants = [] }: ProductPurchaseProps
         >
           Sold out
         </button>
-      ) : !ukPriceReady ? (
+      ) : !priceReady ? (
         <button
           type="button"
           disabled

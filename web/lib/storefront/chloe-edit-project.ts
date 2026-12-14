@@ -1,6 +1,7 @@
 /**
  * Pure Chloe's Edit feed projection helpers (testable without Supabase).
  */
+import { isCustomerStorefrontProductBrand } from "@/lib/brands/customer-catalog";
 import { mapProduct } from "@/lib/products/map-product";
 import { isStorefrontEligible } from "./eligibility";
 import { toStorefrontProduct } from "./map";
@@ -37,6 +38,7 @@ export function projectChloeEditFeedFromRows(
     if (String(row.product.organization_id) !== organizationId) continue;
     const product = mapProduct(row.product);
     if (!isStorefrontEligible(product)) continue;
+    if (!isCustomerStorefrontProductBrand(product.brand)) continue;
     items.push({
       product: toStorefrontProduct(product),
       position: Number(row.position),

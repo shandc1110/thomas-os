@@ -10,7 +10,7 @@ import {
   getSellableStock,
   isPresellOnly,
 } from "@/lib/presell";
-import { formatPrice } from "@/lib/format";
+import { formatPublicCatalogPrice } from "@/lib/format";
 import { productUrl } from "@/lib/products/slug";
 import { resolveStorefrontImageUrl } from "@/lib/products/storefront-image";
 import { listingSellableStock, minVariantPrice, productHasVariants } from "@/lib/products/variants";
@@ -29,6 +29,7 @@ export default function ProductCard({ product, variants = [] }: ProductCardProps
   const hasVariants = productHasVariants(product);
   const variantRows = variants.length > 0 ? variants : [product];
   const displayPrice = hasVariants ? minVariantPrice(variantRows) ?? product.price : product.price;
+  const publicPrice = formatPublicCatalogPrice(displayPrice, product.currency);
   const onHand = getOnHandStock(product);
   const presellStock = getPresellStock(product);
   const arrivalLabel = formatExpectedArrival(product.expected_arrival_month);
@@ -125,10 +126,14 @@ export default function ProductCard({ product, variants = [] }: ProductCardProps
 
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-base font-semibold text-charcoal">
-          {hasVariants && displayPrice !== product.price ? (
-            <>From {formatPrice(displayPrice, product.currency)}</>
+          {publicPrice ? (
+            hasVariants && displayPrice !== product.price ? (
+              <>From {publicPrice}</>
+            ) : (
+              publicPrice
+            )
           ) : (
-            formatPrice(displayPrice, product.currency)
+            <span className="text-sm font-normal text-muted">Price unavailable</span>
           )}
         </span>
         {!soldOut && !hasVariants && onHand > 0 && onHand <= 3 && (

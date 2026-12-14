@@ -1,9 +1,10 @@
 /**
  * Chloe's Edit — customer-facing curated feed.
- * Curation rows + storefront-eligible products → StorefrontProduct projection.
- * Never infers membership from brand/price/tags/heuristics.
+ * Curation rows + storefront-eligible Mideer products → StorefrontProduct projection.
+ * Membership is still explicit curation. Other brands stay in the table for admin.
  */
 import "server-only";
+import { customerCatalogBrandOrFilter } from "@/lib/brands/customer-catalog";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getActiveTenant } from "@/lib/thomas/tenant/resolve";
 import {
@@ -38,8 +39,8 @@ function unwrapProduct(
 
 /**
  * Customer-facing Chloe's Edit feed.
- * Includes only storefront-eligible products (active assortment listing rows).
- * Paused/retired curated products stay in the table but are omitted here.
+ * Includes storefront-eligible Mideer products only (active assortment listing rows).
+ * Paused, retired, and other-brand curated products stay in the table but are omitted here.
  */
 export async function getChloeEditFeed(
   options: GetChloeEditFeedOptions = {},
@@ -51,6 +52,7 @@ export async function getChloeEditFeed(
     .from("chloe_edit_products")
     .select("id, position, editorial_note, product_id, products!inner(*)")
     .eq("organization_id", tenant.organizationId)
+    .or(customerCatalogBrandOrFilter(), { referencedTable: "products" })
     .order("position", { ascending: true })
     .order("product_id", { ascending: true });
 

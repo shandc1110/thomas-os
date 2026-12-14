@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isCustomerStorefrontBrandSlug } from "@/lib/brands/customer-catalog";
 import { getActiveBrands } from "@/lib/brands/registry";
 
 type BrandNavProps = {
@@ -10,7 +11,7 @@ type BrandNavProps = {
 
 export function BrandNav({ className = "" }: BrandNavProps) {
   const pathname = usePathname();
-  const brands = getActiveBrands();
+  const brands = getActiveBrands().filter((brand) => isCustomerStorefrontBrandSlug(brand.slug));
 
   return (
     <nav

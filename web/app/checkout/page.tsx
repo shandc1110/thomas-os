@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { BrandLogo } from "@/components/shop/BrandLogo";
-import { getDisplayCnyToGbpMarkup, getDisplayCnyToGbpRate } from "@/lib/currency";
-import { formatOrderPrice } from "@/lib/format";
-import { displayUnitPriceForCartLine } from "@/lib/storefront/order-pricing";
+import { formatOrderPrice, formatPublicCatalogPrice } from "@/lib/format";
 import { STRIPE_PAYMENT_METHOD } from "@/lib/stripe/constants";
 import { getSellableStock, formatExpectedArrival, isPresellOnly } from "@/lib/presell";
 import type { CreateOrderResponse, StockIssue } from "@/lib/order";
@@ -20,7 +18,6 @@ type FormState = {
   postcode: string;
   phone: string;
   payment_method: string;
-  currency: string;
   notes: string;
 };
 
@@ -33,22 +30,14 @@ const initialForm: FormState = {
   postcode: "",
   phone: "",
   payment_method: "",
-  currency: "CNY",
   notes: "",
 };
 
 const PAYMENT_METHODS = ["Bank transfer", "WeChat Pay", "Alipay", STRIPE_PAYMENT_METHOD];
 
-const CURRENCIES = [
-  { value: "CNY", label: "RMB (¥)" },
-  { value: "GBP", label: "GBP (£)" },
-];
-
 export default function CheckoutPage() {
-  const { items, totalItems, hydrated, setQuantity, removeItem, clear, isShopifyCart, holdMinutes } =
-    useCart();
+  const { items, totalItems, hydrated, setQuantity, removeItem, clear, holdMinutes } = useCart();
   const [form, setForm] = useState<FormState>(initialForm);
-  const [currencyTouched, setCurrencyTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<StockIssue[]>([]);
@@ -57,48 +46,22 @@ export default function CheckoutPage() {
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
   const [confirmationEmailSent, setConfirmationEmailSent] = useState(false);
 
-  useEffect(() => {
-    if (!hydrated || items.length === 0) return;
-    if (isShopifyCart) {
-      // UK storefront basket — lock GBP (Shopify commercial).
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional sync from cart channel
-      setForm((prev) => (prev.currency === "GBP" ? prev : { ...prev, currency: "GBP" }));
-      return;
-    }
-    if (currencyTouched) return;
-    const hasGbp = items.some((item) => (item.product.currency ?? "CNY").toUpperCase() === "GBP");
-    const hasCny = items.some((item) => (item.product.currency ?? "CNY").toUpperCase() !== "GBP");
-    if (hasGbp && !hasCny) {
-      // Sync default checkout currency when the basket is GBP-only.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional one-shot default from cart contents
-      setForm((prev) => (prev.currency === "GBP" ? prev : { ...prev, currency: "GBP" }));
-    }
-  }, [hydrated, items, currencyTouched, isShopifyCart]);
-
   const displayTotal = useMemo(() => {
     return items.reduce((sum, item) => {
-      const channel = isShopifyCart ? "shopify" : item.pricingChannel ?? "community";
-      const { unitPrice } = displayUnitPriceForCartLine(
-        item.product,
-        channel,
-        form.currency === "GBP" ? "GBP" : "CNY",
-      );
-      return sum + unitPrice * item.quantity;
+      const shown = formatPublicCatalogPrice(item.product.price, item.product.currency);
+      if (!shown) return sum;
+      return sum + (item.product.price ?? 0) * item.quantity;
     }, 0);
-  }, [items, form.currency, isShopifyCart]);
+  }, [items]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
   function itemDisplayPrice(item: (typeof items)[number]): string {
-    const channel = isShopifyCart ? "shopify" : item.pricingChannel ?? "community";
-    const { unitPrice, currency } = displayUnitPriceForCartLine(
-      item.product,
-      channel,
-      form.currency === "GBP" ? "GBP" : "CNY",
+    return (
+      formatPublicCatalogPrice(item.product.price, item.product.currency) ?? "Price unavailable"
     );
-    return formatOrderPrice(unitPrice, currency);
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -121,10 +84,10 @@ export default function CheckoutPage() {
             address: form.address,
             postcode: form.postcode,
             payment_method: form.payment_method,
-            currency: isShopifyCart ? "GBP" : form.currency,
+            currency: "CNY",
             notes: form.notes,
           },
-          pricing_channel: isShopifyCart ? "shopify" : "community",
+          pricing_channel: "community",
           items: items.map((item) => ({
             product_id: item.product.id,
             quantity: item.quantity,
@@ -301,7 +264,7 @@ export default function CheckoutPage() {
           {totalItems} {totalItems === 1 ? "item" : "items"}
         </span>
         <span className="font-serif text-xl text-espresso">
-          {formatOrderPrice(displayTotal, form.currency)}
+          {formatOrderPrice(displayTotal, "CNY")}
         </span>
       </div>
 
@@ -384,38 +347,8 @@ export default function CheckoutPage() {
 
         {form.payment_method === STRIPE_PAYMENT_METHOD && (
           <p className="text-xs text-muted">
-            You&apos;ll be redirected to Stripe to pay securely by card. Card payments are charged
-            in GBP (UK cards: 1.5% + 20p per transaction).
+            You&apos;ll be redirected to Stripe to pay securely by card.
           </p>
-        )}
-
-        {isShopifyCart ? (
-          <div className="rounded-2xl border border-sand bg-linen px-4 py-3 text-sm text-muted">
-            Currency: <span className="font-medium text-charcoal">GBP (£)</span>
-            <p className="mt-1 text-xs">
-              UK website prices use the Shopify commercial price — not community CNY and not FX.
-            </p>
-          </div>
-        ) : (
-          <>
-            <Select
-              label="Currency"
-              value={form.currency}
-              onChange={(v) => {
-                setCurrencyTouched(true);
-                update("currency", v);
-              }}
-              options={CURRENCIES}
-              required
-            />
-
-            {form.currency === "GBP" && (
-              <p className="text-xs text-muted">
-                GBP prices use ¥{getDisplayCnyToGbpRate()} = £1 with a{" "}
-                {Math.round((getDisplayCnyToGbpMarkup() - 1) * 100)}% FX markup.
-              </p>
-            )}
-          </>
         )}
 
         <label className="block">
@@ -456,8 +389,8 @@ export default function CheckoutPage() {
               ? "Redirecting to payment…"
               : "Placing order..."
             : form.payment_method === STRIPE_PAYMENT_METHOD
-              ? `Pay by card · ${formatOrderPrice(displayTotal, form.currency)}`
-              : `Place order · ${formatOrderPrice(displayTotal, form.currency)}`}
+              ? `Pay by card · ${formatOrderPrice(displayTotal, "CNY")}`
+              : `Place order · ${formatOrderPrice(displayTotal, "CNY")}`}
         </button>
       </form>
     </main>

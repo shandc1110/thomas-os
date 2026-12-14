@@ -53,6 +53,7 @@ Customers browse brand storefronts, add products to cart, and pay with **Stripe*
    | `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | Dev Dashboard app credentials (preferred) |
    | `SHOPIFY_ADMIN_TOKEN` | Legacy static Admin token (`shpat_…`) if not using client credentials |
    | `SHOPIFY_API_VERSION` | GraphQL API version (defaults to `2025-01`) |
+   | `SHOPIFY_LOCATION_ID` | Optional Shopify location for stock push (defaults to the online-fulfilling location) |
    | `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` / `sk_live_…`) |
    | `STRIPE_WEBHOOK_SECRET` | Webhook signing secret for `checkout.session.completed` |
    | `NEXT_PUBLIC_SITE_URL` | Public site URL for Stripe redirects (production) |
@@ -156,13 +157,14 @@ SHOPIFY_API_VERSION=2025-01
 
 Legacy custom apps can still use `SHOPIFY_ADMIN_TOKEN=shpat_...`.
 
-Required Admin API scopes: `read_draft_orders`, `write_draft_orders`.
+Required Admin API scopes: `read_draft_orders`, `write_draft_orders`, `read_products`, `read_locations`, `read_inventory`, `write_inventory`.
 
 ### How Shopify sync works
 
 - Each portal order is tagged in Shopify as `portal:CBC9001` (portal order number).
 - Before creating a draft order, the system searches Shopify for this tag to prevent duplicates.
 - After a successful push, `shopify_draft_order_id` and `fulfilment_status = ready` are saved in Supabase.
+- After every stock movement, Shopify available quantity for the matching SKU is set to the same total written to `products.stock` (sum of ledger available). Presell is not sent. A missing SKU or a Shopify error does not roll back the ledger.
 
 ## Product weights
 

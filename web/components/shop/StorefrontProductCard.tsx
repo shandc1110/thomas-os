@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PRODUCT_IMAGE_CONTAIN_CLASS } from "@/components/products/ProductImage";
-import { formatPrice } from "@/lib/format";
+import { formatPublicCatalogPrice } from "@/lib/format";
 import type { StorefrontAvailabilityStatus, StorefrontProduct } from "@/lib/storefront";
 
 export type StorefrontProductCardProps = {
@@ -28,7 +28,7 @@ function availabilityLine(
 /**
  * Reusable merchandising card for Shop, Chloe's Edit, collections, search.
  * Hierarchy: image → brand → name → price → availability.
- * Price is Shopify-channel GBP when configured — never silent CNY fallback.
+ * Price is the community/source amount. GBP amounts are not shown.
  */
 export function StorefrontProductCard({ product }: StorefrontProductCardProps) {
   const soldOut = product.availabilityStatus === "sold_out";
@@ -36,10 +36,10 @@ export function StorefrontProductCard({ product }: StorefrontProductCardProps) {
     product.availabilityStatus,
     product.availabilityMessage,
   );
-  const priceConfigured =
-    product.priceStatus === "configured" &&
-    product.price != null &&
-    product.currency;
+  const publicPrice =
+    product.priceStatus === "configured"
+      ? formatPublicCatalogPrice(product.price, product.currency)
+      : null;
 
   return (
     <Link href={product.url} className="group flex h-full flex-col">
@@ -69,10 +69,8 @@ export function StorefrontProductCard({ product }: StorefrontProductCardProps) {
         <h3 className="font-serif text-[0.95rem] leading-snug text-charcoal sm:text-base">
           {product.productName}
         </h3>
-        {priceConfigured ? (
-          <p className="text-sm text-charcoal">
-            {formatPrice(product.price!, product.currency!)}
-          </p>
+        {publicPrice ? (
+          <p className="text-sm text-charcoal">{publicPrice}</p>
         ) : (
           <p className="text-sm text-muted">Price unavailable</p>
         )}

@@ -150,6 +150,43 @@ describe("Chloe Edit feed projection", () => {
     expect(feed[1]?.editorialNote).toBeNull();
   });
 
+  it("omits non-Mideer brands from the customer edit", () => {
+    const feed = projectChloeEditFeedFromRows(
+      [
+        {
+          id: "md",
+          position: 10,
+          editorial_note: null,
+          product: productRow({ id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", brand: "Mideer" }),
+        },
+        {
+          id: "tn",
+          position: 20,
+          editorial_note: "still curated for admin",
+          product: productRow({
+            id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            sku: "TONIE1",
+            name: "Toniebox",
+            brand: "Tonies",
+          }),
+        },
+        {
+          id: "mc",
+          position: 30,
+          editorial_note: null,
+          product: productRow({
+            id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            sku: "MICRO1",
+            name: "Mini Micro",
+            brand: "Micro Scooters",
+          }),
+        },
+      ],
+      ORG,
+    );
+    expect(feed.map((item) => item.product.brand)).toEqual(["Mideer"]);
+  });
+
   it("scopes out other organizations", () => {
     const feed = projectChloeEditFeedFromRows(
       [
@@ -193,7 +230,7 @@ describe("Chloe Edit feed projection", () => {
     expect(feed).toHaveLength(2);
   });
 
-  it("projects Shopify GBP — never Joybuy or community CNY", () => {
+  it("projects community CNY — never Joybuy or Shopify GBP", () => {
     const feed = projectChloeEditFeedFromRows(
       [
         {
@@ -211,15 +248,15 @@ describe("Chloe Edit feed projection", () => {
       ORG,
     );
     const product = feed[0]!.product;
-    expect(product.price).toBe(29.99);
-    expect(product.currency).toBe("GBP");
+    expect(product.price).toBe(95);
+    expect(product.currency).toBe("CNY");
     expect(product.sourcePrice).toBe(95);
     expect(product.sourceCurrency).toBe("CNY");
     expect(product.price).not.toBe(32.99);
-    expect(product.price).not.toBe(95);
+    expect(product.price).not.toBe(29.99);
   });
 
-  it("marks missing Shopify price as not configured (no CNY fallback)", () => {
+  it("keeps the community price when Shopify GBP is missing", () => {
     const feed = projectChloeEditFeedFromRows(
       [
         {
@@ -231,8 +268,9 @@ describe("Chloe Edit feed projection", () => {
       ],
       ORG,
     );
-    expect(feed[0]?.product.priceStatus).toBe("missing");
-    expect(feed[0]?.product.price).toBeNull();
+    expect(feed[0]?.product.priceStatus).toBe("configured");
+    expect(feed[0]?.product.price).toBe(95);
+    expect(feed[0]?.product.currency).toBe("CNY");
   });
 
   it("uses StorefrontProduct projection (no duplicated product model)", () => {
@@ -244,6 +282,6 @@ describe("Chloe Edit feed projection", () => {
     const direct = toStorefrontProduct(row as unknown as Product);
     expect(feed[0]?.product.productId).toBe(direct.productId);
     expect(feed[0]?.product.slug).toBe(direct.slug);
-    expect(feed[0]?.product.channel).toBe("shopify");
+    expect(feed[0]?.product.channel).toBe("community");
   });
 });

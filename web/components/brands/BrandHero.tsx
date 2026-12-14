@@ -31,7 +31,7 @@ export function BrandHero({ brand, productCount }: BrandHeroProps) {
         </p>
         <p className="mt-5 text-xs uppercase tracking-[0.18em] text-muted">
           {productCount} {productCount === 1 ? "product" : "products"}
-          {brand.defaultCurrency === "GBP" ? " · GBP" : " · CNY"}
+          {brand.defaultCurrency === "CNY" ? " · CNY" : ""}
         </p>
       </div>
     </section>

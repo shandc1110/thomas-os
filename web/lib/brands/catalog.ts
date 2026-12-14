@@ -4,6 +4,11 @@ import { getSellableStock } from "@/lib/presell";
 import { mapProduct } from "@/lib/products/map-product";
 import { isStorefrontEligible } from "@/lib/storefront/eligibility";
 import type { Product } from "@/lib/types";
+import {
+  customerCatalogBrandOrFilter,
+  isCustomerStorefrontBrandSlug,
+  isCustomerStorefrontProductBrand,
+} from "./customer-catalog";
 import { productBelongsToBrand } from "./match";
 import type { BrandConfig } from "./types";
 
@@ -56,6 +61,7 @@ function mapCatalogRows(rows: Record<string, unknown>[]): Product[] {
   return rows
     .map(mapProduct)
     .filter(isStorefrontEligible)
+    .filter((product) => isCustomerStorefrontProductBrand(product.brand))
     .sort((a, b) => {
       const aOut = getSellableStock(a) <= 0 ? 1 : 0;
       const bOut = getSellableStock(b) <= 0 ? 1 : 0;
@@ -63,12 +69,14 @@ function mapCatalogRows(rows: Record<string, unknown>[]): Product[] {
     });
 }
 
-/** Assortment-active catalog products for the current tenant, sold-out last. */
+/** Assortment-active customer-catalog products for the current tenant, sold-out last. */
 export async function fetchCatalogProducts(): Promise<Product[]> {
-  return mapCatalogRows(await fetchStorefrontProductRows());
+  return mapCatalogRows(await fetchStorefrontProductRows(customerCatalogBrandOrFilter()));
 }
 
 export async function fetchBrandProducts(brand: BrandConfig): Promise<Product[]> {
+  if (!isCustomerStorefrontBrandSlug(brand.slug)) return [];
+
   const orFilter = brandOrFilter(brand);
   if (!orFilter) return [];
 

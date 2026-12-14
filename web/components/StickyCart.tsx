@@ -3,41 +3,21 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useCart } from "@/context/CartContext";
-import { formatOrderPrice } from "@/lib/format";
-import { displayUnitPriceForCartLine } from "@/lib/storefront/order-pricing";
+import { formatOrderPrice, formatPublicCatalogPrice } from "@/lib/format";
 
 export default function StickyCart() {
-  const { items, totalItems, hydrated, isShopifyCart, holdMinutes } = useCart();
+  const { items, totalItems, hydrated, holdMinutes } = useCart();
   const hasItems = hydrated && totalItems > 0;
 
-  const { displayTotal, displayCurrency } = useMemo(() => {
-    if (isShopifyCart) {
-      let total = 0;
-      for (const item of items) {
-        const { unitPrice } = displayUnitPriceForCartLine(item.product, "shopify", "GBP");
-        total += unitPrice * item.quantity;
-      }
-      return { displayTotal: total, displayCurrency: "GBP" as const };
-    }
-
-    const currencies = new Set(
-      items.map((item) =>
-        (item.product.currency ?? "CNY").trim().toUpperCase() === "GBP" ? "GBP" : "CNY",
-      ),
-    );
-    const displayCurrency =
-      currencies.size === 1 ? [...currencies][0]! : currencies.has("GBP") ? "GBP" : "CNY";
+  const displayTotal = useMemo(() => {
     let total = 0;
     for (const item of items) {
-      const { unitPrice } = displayUnitPriceForCartLine(
-        item.product,
-        item.pricingChannel ?? "community",
-        displayCurrency === "GBP" ? "GBP" : "CNY",
-      );
-      total += unitPrice * item.quantity;
+      const shown = formatPublicCatalogPrice(item.product.price, item.product.currency);
+      if (!shown) continue;
+      total += (item.product.price ?? 0) * item.quantity;
     }
-    return { displayTotal: total, displayCurrency };
-  }, [items, isShopifyCart]);
+    return total;
+  }, [items]);
 
   return (
     <div
@@ -63,7 +43,7 @@ export default function StickyCart() {
             Basket
           </span>
           <span className="text-base font-semibold">
-            {formatOrderPrice(displayTotal, displayCurrency)}
+            {formatOrderPrice(displayTotal, "CNY")}
           </span>
         </Link>
       </div>

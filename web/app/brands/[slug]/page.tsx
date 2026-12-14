@@ -8,6 +8,7 @@ import { ShopHeader } from "@/components/shop/ShopHeader";
 import {
   getAllBrandSlugs,
 } from "@/lib/brands";
+import { isCustomerStorefrontBrandSlug } from "@/lib/brands/customer-catalog";
 import { fetchBrandProducts } from "@/lib/brands/catalog";
 import {
   getStorefrontActiveBrands,
@@ -30,7 +31,9 @@ function siteOrigin(): string {
 }
 
 export function generateStaticParams() {
-  return getAllBrandSlugs().map((slug) => ({ slug }));
+  return getAllBrandSlugs()
+    .filter((slug) => isCustomerStorefrontBrandSlug(slug))
+    .map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

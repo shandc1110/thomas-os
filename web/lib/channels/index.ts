@@ -12,7 +12,7 @@ export function listChannelSummaries(): ChannelConnectionSummary[] {
       channel: "shopify",
       status: process.env.SHOPIFY_STORE?.trim() ? "connected" : "disconnected",
       label: "Shopify",
-      detail: "Draft-order fulfilment adapter",
+      detail: "Draft orders. Available stock follows the Thomas ledger.",
     },
     getJoybuyChannelSummary(),
     {

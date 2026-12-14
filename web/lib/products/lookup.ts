@@ -1,10 +1,12 @@
 /**
  * Fetch an assortment-active listing product by id (storefront visibility).
  * Eligibility is assortment_status = 'active' — never products.active alone.
+ * Customer URLs only resolve the Mideer catalog; other brands return null (404).
  */
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getActiveTenant } from "@/lib/thomas/tenant/resolve";
 import type { Product } from "@/lib/types";
+import { isCustomerStorefrontProductBrand } from "@/lib/brands/customer-catalog";
 import { isStorefrontEligible } from "@/lib/storefront/eligibility";
 import { mapProduct } from "./map-product";
 import { extractProductIdFromSlug } from "./slug";
@@ -25,6 +27,7 @@ export async function fetchActiveProductById(id: string): Promise<Product | null
 
   const product = mapProduct(data as Record<string, unknown>);
   if (!isStorefrontEligible(product)) return null;
+  if (!isCustomerStorefrontProductBrand(product.brand)) return null;
   return product;
 }
 

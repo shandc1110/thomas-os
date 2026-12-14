@@ -128,23 +128,25 @@ describe("channel commercial pricing", () => {
   });
 });
 
-describe("storefront Shopify projection", () => {
-  it("projects /shop price from Shopify GBP for CT7013", () => {
+describe("storefront public projection", () => {
+  it("projects /shop price from community CNY for CT7013", () => {
     const sf = toStorefrontProduct(ct7013());
-    expect(sf.channel).toBe("shopify");
-    expect(sf.price).toBe(29.99);
-    expect(sf.currency).toBe("GBP");
+    expect(sf.channel).toBe("community");
+    expect(sf.price).toBe(95);
+    expect(sf.currency).toBe("CNY");
     expect(sf.priceStatus).toBe("configured");
     expect(sf.sourcePrice).toBe(95);
     expect(sf.sourceCurrency).toBe("CNY");
+    expect(sf.price).not.toBe(29.99);
     expect(sf.readiness.shopify.status).toBe("READY");
     expect(sf.readiness.joybuy.status).toBe("READY");
   });
 
   it("keeps content READY when Shopify GBP missing but community price exists", () => {
     const sf = toStorefrontProduct(ct7013({ shopify_price: null, joybuy_price: null }));
-    expect(sf.priceStatus).toBe("missing");
-    expect(sf.price).toBeNull();
+    expect(sf.priceStatus).toBe("configured");
+    expect(sf.price).toBe(95);
+    expect(sf.currency).toBe("CNY");
     expect(sf.readiness.status).toBe("READY");
     expect(sf.readiness.issues).not.toContain("MISSING_PRICE");
     expect(sf.readiness.shopify.status).toBe("NOT_READY");

@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getActiveTenant } from "@/lib/thomas/tenant/resolve";
 import type { Brand } from "@/types/supplier";
+import { isCustomerStorefrontBrandSlug } from "./customer-catalog";
 import { BRAND_REGISTRY } from "./registry";
 import { normaliseBrandLabel } from "./match";
 import {
@@ -43,13 +44,14 @@ export async function resolveStorefrontBrands(): Promise<BrandConfig[]> {
 
 export async function getStorefrontActiveBrands(): Promise<BrandConfig[]> {
   const brands = await resolveStorefrontBrands();
-  return brands.filter((b) => b.active);
+  return brands.filter((b) => b.active && isCustomerStorefrontBrandSlug(b.slug));
 }
 
 export async function resolveStorefrontBrandBySlug(
   slug: string,
 ): Promise<BrandConfig | null> {
   const key = slug.trim().toLowerCase();
+  if (!isCustomerStorefrontBrandSlug(key)) return null;
   const brands = await resolveStorefrontBrands();
   return brands.find((b) => b.slug === key) ?? null;
 }

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreateMovementInput, MovementType } from "@/types/movement";
 import type { InventoryBalance } from "@/types/inventory";
+import { pushAvailableStockToShopify } from "@/lib/shopify/push-stock";
 
 type BalanceBucket =
   | "available"
@@ -60,11 +61,14 @@ async function getOrCreateBalance(
   return { id: created.id as string, available: created.available as number };
 }
 
-/** Sync products.stock with sum of available across all locations (storefront compat). */
+/**
+ * Sync products.stock with the sum of available across all locations.
+ * Returns that total so Shopify can be set to the same number.
+ */
 async function syncProductStock(
   supabase: SupabaseClient,
   productId: string | number,
-): Promise<void> {
+): Promise<number> {
   const { data } = await supabase
     .from("inventory_balances")
     .select("available")
@@ -72,7 +76,16 @@ async function syncProductStock(
 
   const total = (data ?? []).reduce((sum, row) => sum + ((row.available as number) ?? 0), 0);
 
-  await supabase.from("products").update({ stock: total, updated_at: new Date().toISOString() }).eq("id", productId);
+  const { error } = await supabase
+    .from("products")
+    .update({ stock: total, updated_at: new Date().toISOString() })
+    .eq("id", productId);
+
+  if (error) {
+    console.error("syncProductStock failed:", error.message);
+  }
+
+  return total;
 }
 
 /**
@@ -162,7 +175,12 @@ export async function createStockMovement(
     return { movementId: null, error: balError.message };
   }
 
-  await syncProductStock(supabase, input.product_id);
+  const availableTotal = await syncProductStock(supabase, input.product_id);
+  await pushAvailableStockToShopify({
+    sku: (product?.sku as string | null) ?? null,
+    quantity: availableTotal,
+    productId: input.product_id,
+  });
 
   console.info(
     `[inventory] ${movementNumber} ${input.movement_type} SKU ${product?.sku} qty ${input.quantity} → ${bucket}=${newBucketQty}`,

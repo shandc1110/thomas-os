@@ -84,10 +84,10 @@ describe("toStorefrontProduct mapping", () => {
     expect(sf.productModel).toBe("CT7013");
     expect(sf.sourcePrice).toBe(95);
     expect(sf.sourceCurrency).toBe("CNY");
-    // UK storefront channel — shopify_price unset → missing (never show ¥95)
-    expect(sf.price).toBeNull();
-    expect(sf.currency).toBe("GBP");
-    expect(sf.priceStatus).toBe("missing");
+    expect(sf.channel).toBe("community");
+    expect(sf.price).toBe(95);
+    expect(sf.currency).toBe("CNY");
+    expect(sf.priceStatus).toBe("configured");
     expect(sf.salePrice).toBeNull();
     expect(sf.collection).toBeNull();
     expect(sf.description).toBeNull();
@@ -153,8 +153,8 @@ describe("storefront readiness", () => {
 
   it("marks Shopify commercial READY when shopify_price is set", () => {
     const sf = toStorefrontProduct(baseProduct({ shopify_price: 29.99, joybuy_price: 29.99 }));
-    expect(sf.price).toBe(29.99);
-    expect(sf.currency).toBe("GBP");
+    expect(sf.price).toBe(95);
+    expect(sf.currency).toBe("CNY");
     expect(sf.readiness.shopify.status).toBe("READY");
     expect(sf.readiness.joybuy.status).toBe("READY");
     expect(sf.sourcePrice).toBe(95);

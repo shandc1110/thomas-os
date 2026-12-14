@@ -34,9 +34,11 @@ Customer Order / Goods Receipt / Stock Take
     inventory_balances       ← updated transactionally
               ↓
     products.stock           ← synced for storefront
+              ↓
+    Shopify available        ← same total, matched by SKU (best-effort)
 ```
 
-**Rule:** Never edit `inventory_balances` or `products.stock` directly. All changes go through `lib/inventory/movements.ts`.
+**Rule:** Never edit `inventory_balances` or `products.stock` directly. All changes go through `lib/inventory/movements.ts`. Shopify is pushed from that path and does not write back into the ledger.
 
 ## Service Layer (not repositories)
 

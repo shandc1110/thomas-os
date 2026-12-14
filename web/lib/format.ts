@@ -5,6 +5,20 @@ export function formatPrice(
   return formatOrderPrice(value, currency);
 }
 
+/**
+ * Customer shop price. Returns null for GBP so the public app never shows a pound amount.
+ * Source CNY (and any other non-GBP catalog currency) is shown as stored — no FX into £.
+ */
+export function formatPublicCatalogPrice(
+  value: number | null | undefined,
+  currency: string | null | undefined,
+): string | null {
+  if (typeof value !== "number" || Number.isNaN(value) || !(value > 0)) return null;
+  const code = (currency ?? "CNY").trim().toUpperCase();
+  if (code === "GBP") return null;
+  return formatPrice(value, code);
+}
+
 export function formatOrderPrice(
   amount: number | null | undefined,
   currency: string | null | undefined,

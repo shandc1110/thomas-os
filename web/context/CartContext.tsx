@@ -12,10 +12,7 @@ import {
 import type { Product } from "@/lib/types";
 import { getClientTenant } from "@/lib/thomas/tenant/resolve";
 import { getSellableStock } from "@/lib/presell";
-import {
-  displayUnitPriceForCartLine,
-  type OrderPricingChannel,
-} from "@/lib/storefront/order-pricing";
+import { type OrderPricingChannel } from "@/lib/storefront/order-pricing";
 
 export type CartItem = {
   product: Product;
@@ -248,15 +245,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let price = 0;
     for (const item of items) {
       count += item.quantity;
-      const { unitPrice } = displayUnitPriceForCartLine(
-        item.product,
-        item.pricingChannel,
-        isShopifyCart ? "GBP" : "CNY",
-      );
-      price += unitPrice * item.quantity;
+      const code = (item.product.currency ?? "CNY").trim().toUpperCase();
+      if (code === "GBP") continue;
+      price += (item.product.price ?? 0) * item.quantity;
     }
     return { totalItems: count, totalPrice: price };
-  }, [items, isShopifyCart]);
+  }, [items]);
 
   const value = useMemo<CartContextValue>(
     () => ({

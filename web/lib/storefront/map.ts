@@ -21,7 +21,7 @@ import type {
 } from "./types";
 
 export type ToStorefrontProductOptions = {
-  /** Default website / Chloe Edit channel is shopify (GBP). */
+  /** Default public shop channel is community (source currency, never FX into GBP). */
   channel?: CommercialChannel;
 };
 
@@ -63,13 +63,14 @@ function badgesFor(
 
 /**
  * Project operational Product → canonical StorefrontProduct.
- * Default channel is shopify (UK website). Never FX-converts community CNY.
+ * Default channel is community so the public shop shows the source price.
+ * Never FX-converts that price into GBP. Shopify and Joybuy stay on their own resolvers.
  */
 export function toStorefrontProduct(
   product: Product,
   options: ToStorefrontProductOptions = {},
 ): StorefrontProduct {
-  const channel: CommercialChannel = options.channel ?? "shopify";
+  const channel: CommercialChannel = options.channel ?? "community";
   const commercial = resolveChannelCommercial(product, channel);
   const shopifyCommercial = resolveChannelCommercial(product, "shopify");
   const joybuyCommercial = resolveChannelCommercial(product, "joybuy");
